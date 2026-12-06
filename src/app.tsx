@@ -6,6 +6,8 @@ import { readStatus } from './status.js';
 import { Layout } from './views/layout.js';
 import { StatusBoard } from './views/status.js';
 
+const NIGHT = /^\d{4}-\d{2}-\d{2}$/;
+
 export function createApp(config: RigConfig = loadConfig()) {
   const app = new Hono();
 
@@ -20,7 +22,8 @@ export function createApp(config: RigConfig = loadConfig()) {
   );
 
   app.get('/api/digest/:night', (c) => {
-    const night = readNight(config.runsDir, c.req.param('night'));
+    const param = c.req.param('night');
+    const night = NIGHT.test(param) ? readNight(config.runsDir, param) : null;
     if (!night) return c.json({ error: 'no such night' }, 404);
     return c.json(night);
   });
