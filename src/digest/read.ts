@@ -27,7 +27,8 @@ function parseLine(text: string): RunLine | null {
   };
 }
 
-export const readNight: ReadNight = (runsDir, night) => {
+// The night's lines, parsed. null when runs/<night>.jsonl can't be read.
+export function readLines(runsDir: string, night: string): { lines: RunLine[]; badLines: number } | null {
   let text: string;
   try {
     text = readFileSync(join(runsDir, `${night}.jsonl`), 'utf8');
@@ -35,15 +36,23 @@ export const readNight: ReadNight = (runsDir, night) => {
     return null;
   }
 
-  const byJob = new Map<string, DigestRow>();
+  const lines: RunLine[] = [];
   let badLines = 0;
   for (const raw of text.split('\n')) {
     if (raw.trim() === '') continue;
     const line = parseLine(raw);
-    if (!line) {
-      badLines++;
-      continue;
-    }
+    if (line) lines.push(line);
+    else badLines++;
+  }
+  return { lines, badLines };
+}
+
+export const readNight: ReadNight = (runsDir, night) => {
+  const log = readLines(runsDir, night);
+  if (!log) return null;
+
+  const byJob = new Map<string, DigestRow>();
+  for (const line of log.lines) {
     const row = byJob.get(line.job);
     if (!row) {
       byJob.set(line.job, {
@@ -67,5 +76,5 @@ export const readNight: ReadNight = (runsDir, night) => {
   }
   // Code-point order, so the page, the JSON and the tests agree on every machine.
   const rows = [...byJob.values()].sort((a, b) => (a.job < b.job ? -1 : a.job > b.job ? 1 : 0));
-  return { night, rows, badLines };
+  return { night, rows, badLines: log.badLines };
 };
